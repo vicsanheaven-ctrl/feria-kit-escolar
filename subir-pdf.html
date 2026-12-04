@@ -3,126 +3,131 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Auto-Cargar Fotos desde PDF | Tu Kit Escolar</title>
+  <title>Organizador de Recortes | Tu Kit Escolar</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 pb-16">
 
-  <header class="bg-slate-900 text-white shadow">
-    <div class="max-w-4xl mx-auto px-4 py-4 flex items-center justify-between">
+  <header class="bg-slate-900 text-white shadow sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
       <div>
-        <h1 class="font-extrabold text-lg">🤖 Auto-Fotos desde Catálogos PDF</h1>
-        <p class="text-xs text-slate-300">Lee los PDFs, busca los nombres y adjunta las imágenes automáticamente</p>
+        <h1 class="font-extrabold text-base">✂️ Organizador Automático de Recortes</h1>
+        <p class="text-[11px] text-slate-300">Sube recortes en bloque o pega directo con Ctrl + V</p>
       </div>
-      <a href="caja.html" class="bg-slate-700 hover:bg-slate-600 text-xs font-bold px-3 py-2 rounded-xl">
-        ← Volver a Caja
-      </a>
+      <div class="flex gap-2">
+        <a href="index.html" target="_blank" class="bg-indigo-600 hover:bg-indigo-700 text-xs font-bold px-3 py-2 rounded-xl">👀 Landing</a>
+        <a href="caja.html" class="bg-slate-700 hover:bg-slate-600 text-xs font-bold px-3 py-2 rounded-xl">← Caja</a>
+      </div>
+    </div>
+
+    <div class="bg-slate-800 border-t border-slate-700">
+      <div class="max-w-5xl mx-auto grid grid-cols-2 text-xs font-bold">
+        <button id="btnModoLote" onclick="cambiarModo('lote')" class="py-3 border-b-2 border-emerald-400 text-emerald-400">
+          🚀 Subir Recortes en Bloque (Automático)
+        </button>
+        <button id="btnModoPegar" onclick="cambiarModo('pegar')" class="py-3 border-b-2 border-transparent text-slate-300">
+          📋 Pegar Recorte Directo (Ctrl + V)
+        </button>
+      </div>
     </div>
   </header>
 
-  <main class="max-w-4xl mx-auto px-4 py-5 space-y-4">
+  <main class="max-w-5xl mx-auto px-4 py-5 space-y-4">
 
-    <!-- Paso 1: Selección de PDFs -->
-    <section class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
-      <div class="flex items-center justify-between flex-wrap gap-2">
-        <h2 class="font-extrabold text-base text-slate-800">1. Selecciona tus catálogos PDF</h2>
-        <span id="dbCount" class="text-xs font-bold bg-indigo-50 text-indigo-700 px-3 py-1 rounded-full">Cargando productos...</span>
+    <!-- ==================== MODO 1: SUBIDA EN BLOQUE ==================== -->
+    <section id="modo-lote" class="space-y-4">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-3">
+        <h2 class="font-extrabold text-sm text-slate-800">1. Selecciona o arrastra todos tus recortes</h2>
+        <p class="text-xs text-slate-500">
+          Ponle al archivo la <b>referencia</b> (ej: <code>2637.png</code>, <code>PMMB-01.jpg</code>) o palabras del <b>nombre</b> (ej: <code>borrador nata.png</code>). La app los emparejará solos.
+        </p>
+
+        <input
+          id="loteFiles"
+          type="file"
+          accept="image/*"
+          multiple
+          onchange="procesarRecortesLote(this.files)"
+          class="block w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer border-2 border-dashed border-indigo-200 rounded-xl p-4 bg-indigo-50/40"
+        />
       </div>
 
-      <input
-        id="pdfFiles"
-        type="file"
-        accept="application/pdf"
-        multiple
-        class="block w-full text-sm text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700 cursor-pointer border border-dashed border-slate-300 rounded-xl p-3 bg-slate-50"
-      />
-
-      <label class="flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
-        <input id="chkSobrescribir" type="checkbox" class="w-4 h-4 accent-indigo-600" />
-        <span>Reemplazar fotos de productos que ya tienen imagen (desactívalo para respetar fotos que ya subiste)</span>
-      </label>
-
-      <button
-        id="btnAnalizar"
-        onclick="analizarPDFs()"
-        class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3 rounded-xl text-sm shadow transition"
-      >
-        🔍 Leer PDFs y emparejar productos automáticamente
-      </button>
-
-      <!-- Barra de progreso -->
-      <div id="progressWrap" class="hidden space-y-1.5">
-        <div class="flex justify-between text-xs font-bold text-slate-600">
-          <span id="progressText">Iniciando...</span>
-          <span id="progressPct">0%</span>
+      <div id="lotePreviewWrap" class="hidden bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-extrabold text-sm text-slate-800">2. Verifica el emparejamiento</h3>
+            <p id="loteResumen" class="text-xs text-slate-500"></p>
+          </div>
+          <button id="btnSubirLote" onclick="subirLoteConfirmado()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-5 py-2.5 rounded-xl text-xs shadow">
+            🚀 Subir y Asignar Todos
+          </button>
         </div>
-        <div class="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
-          <div id="progressBar" class="bg-emerald-500 h-2.5 rounded-full transition-all" style="width: 0%"></div>
-        </div>
+
+        <div id="loteLista" class="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1"></div>
       </div>
     </section>
 
-    <!-- Paso 2: Resultados y Botón de Subida -->
-    <section id="resultSection" class="hidden bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="font-extrabold text-base text-slate-800">2. Coincidencias encontradas</h2>
-          <p id="matchSummary" class="text-xs text-slate-500"></p>
+    <!-- ==================== MODO 2: PEGAR DIRECTO (CTRL+V) ==================== -->
+    <section id="modo-pegar" class="hidden space-y-4">
+      <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-4 text-xs text-indigo-900 space-y-1">
+        <p class="font-extrabold text-sm">⚡ Cómo usar el Pegado Rápido (sin guardar archivos):</p>
+        <p>1. Haz clic en el producto que quieres fotografiar abajo (se marcará en verde).</p>
+        <p>2. En tu PDF, haz el recorte con <b>Win + Shift + S</b> (Windows) o <b>Cmd + Ctrl + Shift + 4</b> (Mac).</p>
+        <p>3. Vuelve aquí y presiona <b>Ctrl + V</b>. La foto se sube sola y salta automáticamente al siguiente producto.</p>
+      </div>
+
+      <!-- Producto activo para recibir Ctrl+V -->
+      <div id="activoBox" class="bg-white border-2 border-emerald-500 rounded-2xl p-4 shadow-sm flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <img id="activoImg" src="" class="hidden w-16 h-16 object-contain rounded-xl bg-slate-50 border" />
+          <div id="activoPlaceholder" class="w-16 h-16 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-2xl shrink-0">📋</div>
+          <div class="min-w-0">
+            <p class="text-[10px] font-bold uppercase text-emerald-600">Esperando Ctrl + V para:</p>
+            <p id="activoNombre" class="font-extrabold text-sm text-slate-900 truncate">Selecciona un producto abajo</p>
+            <p id="activoRef" class="text-xs text-slate-500"></p>
+          </div>
         </div>
-        <button
-          id="btnSubirTodo"
-          onclick="subirYAsignarTodas()"
-          class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-5 py-3 rounded-xl text-sm shadow-md"
-        >
-          🚀 Subir fotos y asignar automáticamente
-        </button>
+        <span id="activoEstado" class="text-xs font-bold text-emerald-700 bg-emerald-100 px-3 py-1.5 rounded-xl shrink-0">Listo</span>
       </div>
 
-      <div id="matchList" class="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1"></div>
-    </section>
-
-    <!-- Log de finalización -->
-    <section id="doneSection" class="hidden bg-emerald-50 border border-emerald-200 rounded-2xl p-5 text-center space-y-3">
-      <p class="text-3xl">🎉</p>
-      <h2 class="font-extrabold text-lg text-emerald-800" id="doneTitle">¡Proceso terminado!</h2>
-      <p class="text-xs text-emerald-700" id="doneSub"></p>
-      <div class="flex justify-center gap-3 pt-2">
-        <a href="index.html" target="_blank" class="bg-indigo-600 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow">
-          👀 Ver Landing con Fotos
-        </a>
-        <a href="caja.html" class="bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow">
-          📦 Ir a Stock en Caja
-        </a>
+      <!-- Filtros -->
+      <div class="bg-white p-3 rounded-2xl shadow-sm flex flex-wrap gap-2 items-center">
+        <input
+          id="pegarSearch"
+          type="text"
+          placeholder="🔍 Buscar producto o referencia..."
+          oninput="renderListaPegar()"
+          class="flex-1 min-w-[180px] bg-slate-100 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        />
+        <label class="flex items-center gap-1.5 text-xs font-bold text-slate-600 cursor-pointer px-2">
+          <input id="chkSoloSinFoto" type="checkbox" checked onchange="renderListaPegar()" class="w-4 h-4 accent-indigo-600" />
+          Solo sin foto
+        </label>
+        <label class="flex items-center gap-1.5 text-xs font-bold text-slate-600 cursor-pointer px-2">
+          <input id="chkSoloFeria" type="checkbox" checked onchange="renderListaPegar()" class="w-4 h-4 accent-emerald-600" />
+          Solo En Feria
+        </label>
       </div>
+
+      <div id="pegarLista" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
     </section>
 
   </main>
 
-  <canvas id="renderCanvas" class="hidden"></canvas>
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl z-50"></div>
 
   <script>
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
     const SUPABASE_URL = 'https://oirxthfhdmgtgcpbjenx.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_MBFYZrFRGAaIL6F7pBBFFA_NTQ9_3tp';
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
     let productos = [];
-    let pdfDocs = []; // { fileName, safeName, pdf }
-    let matchesByPage = {}; // key: "fileIdx_pageNum" -> { fileIdx, fileName, safeName, pageNum, items: [] }
-
-    const STOP_WORDS = new Set([
-      'para', 'con', 'sin', 'del', 'las', 'los', 'una', 'uno', 'por', 'und', 'unds',
-      'caja', 'paq', 'paquete', 'bolsa', 'blister', 'display', 'unidad', 'unidades',
-      'lote', 'surtido', 'surtida', 'surtidos', 'surtidas', 'economico', 'economica',
-      'escolar', 'escolares', 'ref', 'color', 'colores', 'varios', 'tipo', 'uso',
-      'punta', 'hojas', 'grs', 'gramos', 'mts', 'cms', 'pulgadas', 'set', 'kit', 'x10', 'x12', 'x24', 'x50'
-    ]);
+    let loteItems = []; // { file, previewUrl, matchedId }
+    let productoActivoId = null;
 
     function normalizar(str) {
       return (str || '')
@@ -134,230 +139,255 @@
         .trim();
     }
 
-    function extraerTokens(str) {
-      return normalizar(str)
-        .split(' ')
-        .filter(w => w.length >= 3 && !STOP_WORDS.has(w) && !/^\d+$/.test(w));
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2600);
     }
 
-    function setProgress(texto, pct) {
-      document.getElementById('progressWrap').classList.remove('hidden');
-      document.getElementById('progressText').textContent = texto;
-      document.getElementById('progressPct').textContent = Math.round(pct) + '%';
-      document.getElementById('progressBar').style.width = Math.round(pct) + '%';
+    function cambiarModo(modo) {
+      document.getElementById('modo-lote').classList.toggle('hidden', modo !== 'lote');
+      document.getElementById('modo-pegar').classList.toggle('hidden', modo !== 'pegar');
+      document.getElementById('btnModoLote').className = modo === 'lote'
+        ? 'py-3 border-b-2 border-emerald-400 text-emerald-400'
+        : 'py-3 border-b-2 border-transparent text-slate-300';
+      document.getElementById('btnModoPegar').className = modo === 'pegar'
+        ? 'py-3 border-b-2 border-emerald-400 text-emerald-400'
+        : 'py-3 border-b-2 border-transparent text-slate-300';
+      if (modo === 'pegar') renderListaPegar();
     }
 
-    async function cargarProductosDB() {
+    async function cargarProductos() {
       const { data, error } = await db
         .from('feria_productos')
         .select('*')
-        .eq('activo', true);
+        .eq('activo', true)
+        .order('en_feria', { ascending: false })
+        .order('nombre', { ascending: true });
 
-      if (error) {
-        document.getElementById('dbCount').textContent = 'Error cargando DB';
+      if (error) return showToast('Error cargando productos');
+      productos = (data || []).filter(p => (p.categoria || '').toLowerCase() !== 'papas y snacks');
+      renderListaPegar();
+    }
+
+    // ==================== LÓGICA MODO 1: LOTE ====================
+    function buscarMejorProducto(nombreArchivo) {
+      const limpio = normalizar(nombreArchivo.replace(/\.[^/.]+$/, ''));
+      if (!limpio) return null;
+      const tokens = limpio.split(' ').filter(w => w.length >= 2);
+
+      let mejor = null;
+      let mejorScore = 0;
+
+      for (const p of productos) {
+        let score = 0;
+        const refNorm = normalizar(p.referencia || '');
+        const nomNorm = normalizar(p.nombre || '');
+
+        if (refNorm && (limpio === refNorm || limpio.includes(refNorm))) {
+          score += 100;
+        }
+        for (const tk of tokens) {
+          if (nomNorm.includes(tk)) score += 15;
+        }
+
+        if (score > mejorScore) {
+          mejorScore = score;
+          mejor = p;
+        }
+      }
+      return mejorScore >= 15 ? mejor.id : null;
+    }
+
+    function procesarRecortesLote(fileList) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+
+      loteItems = files.map(file => ({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        matchedId: buscarMejorProducto(file.name)
+      }));
+
+      renderLote();
+      document.getElementById('lotePreviewWrap').classList.remove('hidden');
+    }
+
+    function renderLote() {
+      const matchedCount = loteItems.filter(x => x.matchedId).length;
+      document.getElementById('loteResumen').textContent =
+        `${loteItems.length} recortes cargados · ${matchedCount} emparejados automáticamente (puedes corregir cualquiera en el desplegable).`;
+
+      const optionsHtml = `<option value="">-- No asignar / Elegir producto --</option>` +
+        productos.map(p => `<option value="${p.id}">${p.referencia ? '[' + p.referencia + '] ' : ''}${p.nombre}</option>`).join('');
+
+      document.getElementById('loteLista').innerHTML = loteItems.map((item, idx) => `
+        <div class="flex items-center gap-3 p-2.5 rounded-xl border ${item.matchedId ? 'border-emerald-200 bg-emerald-50/40' : 'border-amber-200 bg-amber-50/40'}">
+          <img src="${item.previewUrl}" class="w-14 h-14 object-contain rounded-lg bg-white border shrink-0" />
+          <div class="flex-1 min-w-0 space-y-1">
+            <p class="text-xs font-bold text-slate-700 truncate">📄 ${item.file.name}</p>
+            <select
+              onchange="loteItems[${idx}].matchedId = this.value ? Number(this.value) : null"
+              class="w-full text-xs border border-slate-300 rounded-lg px-2 py-1.5 bg-white font-medium"
+            >
+              ${optionsHtml.replace(`value="${item.matchedId}"`, `value="${item.matchedId}" selected`)}
+            </select>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function subirLoteConfirmado() {
+      const validos = loteItems.filter(x => x.matchedId);
+      if (validos.length === 0) return showToast('Asigna al menos un producto');
+
+      const btn = document.getElementById('btnSubirLote');
+      btn.disabled = true;
+      let subidos = 0;
+
+      for (let i = 0; i < validos.length; i++) {
+        btn.textContent = `Subiendo ${i + 1} de ${validos.length}...`;
+        const item = validos[i];
+        const ext = (item.file.name.split('.').pop() || 'png').toLowerCase();
+        const fileName = `recorte_${item.matchedId}_${Date.now()}.${ext}`;
+
+        const { error: upErr } = await db.storage
+          .from('feria-imagenes')
+          .upload(fileName, item.file, { upsert: true });
+
+        if (!upErr) {
+          const { data: pub } = db.storage.from('feria-imagenes').getPublicUrl(fileName);
+          await db.from('feria_productos').update({ imagen_url: pub.publicUrl }).eq('id', item.matchedId);
+          subidos++;
+        }
+      }
+
+      btn.disabled = false;
+      btn.textContent = '🚀 Subir y Asignar Todos';
+      showToast(`✅ ¡Listo! ${subidos} recortes asignados`);
+      await cargarProductos();
+    }
+
+    // ==================== LÓGICA MODO 2: PEGAR DIRECTO ====================
+    function obtenerListaFiltradaPegar() {
+      const q = normalizar(document.getElementById('pegarSearch').value);
+      const soloSinFoto = document.getElementById('chkSoloSinFoto').checked;
+      const soloFeria = document.getElementById('chkSoloFeria').checked;
+
+      return productos.filter(p => {
+        if (soloFeria && !p.en_feria) return false;
+        if (soloSinFoto && p.imagen_url && p.imagen_url.trim() !== '') return false;
+        if (!q) return true;
+        return normalizar(p.nombre).includes(q) || normalizar(p.referencia).includes(q);
+      });
+    }
+
+    function renderListaPegar() {
+      const lista = obtenerListaFiltradaPegar();
+      if (!productoActivoId || !lista.some(p => p.id === productoActivoId)) {
+        productoActivoId = lista.length > 0 ? lista[0].id : null;
+      }
+      actualizarCajaActivo();
+
+      const cont = document.getElementById('pegarLista');
+      if (lista.length === 0) {
+        cont.innerHTML = '<div class="col-span-full bg-white rounded-2xl p-6 text-center text-emerald-600 font-bold text-sm">🎉 ¡Todos los productos de este filtro ya tienen foto!</div>';
         return;
       }
-      productos = (data || []).filter(p => (p.categoria || '').toLowerCase() !== 'papas y snacks');
-      document.getElementById('dbCount').textContent = `${productos.length} productos de papelería en Supabase`;
-    }
 
-    async function analizarPDFs() {
-      const files = Array.from(document.getElementById('pdfFiles').files || []);
-      if (files.length === 0) return alert('Selecciona al menos un archivo PDF.');
-
-      const btn = document.getElementById('btnAnalizar');
-      btn.disabled = true;
-      btn.textContent = 'Analizando PDFs...';
-      document.getElementById('resultSection').classList.add('hidden');
-      document.getElementById('doneSection').classList.add('hidden');
-
-      pdfDocs = [];
-      const paginasIndexadas = [];
-
-      // 1. Leer texto de todas las páginas de todos los PDFs
-      for (let fIdx = 0; fIdx < files.length; fIdx++) {
-        const file = files[fIdx];
-        setProgress(`Abriendo ${file.name}...`, (fIdx / files.length) * 40);
-        const arrayBuffer = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        const safeName = normalizar(file.name.replace(/\.pdf$/i, '')).replace(/\s+/g, '_').slice(0, 25);
-        pdfDocs.push({ fileName: file.name, safeName, pdf });
-
-        for (let pNum = 1; pNum <= pdf.numPages; pNum++) {
-          const pct = ((fIdx + (pNum / pdf.numPages)) / files.length) * 80;
-          setProgress(`Leyendo ${file.name} (pág ${pNum}/${pdf.numPages})...`, pct);
-
-          const page = await pdf.getPage(pNum);
-          const content = await page.getTextContent();
-          const rawText = content.items.map(i => i.str).join(' ');
-          const textNorm = normalizar(rawText);
-
-          // Ignorar portadas o páginas de índice
-          if (textNorm.length < 15 || textNorm.includes('indice')) continue;
-
-          paginasIndexadas.push({
-            fileIdx: fIdx,
-            fileName: file.name,
-            safeName,
-            pageNum: pNum,
-            textNorm,
-            words: textNorm.split(' ')
-          });
-        }
-      }
-
-      // 2. Emparejar cada producto con la mejor página
-      setProgress('Emparejando nombres y referencias...', 90);
-      const sobrescribir = document.getElementById('chkSobrescribir').checked;
-      matchesByPage = {};
-      let totalMatched = 0;
-
-      for (const prod of productos) {
-        if (!sobrescribir && prod.imagen_url && prod.imagen_url.trim() !== '') continue;
-
-        const refNorm = normalizar(prod.referencia || '');
-        const tieneRefAlfanum = refNorm.length >= 4 && /[a-z]/.test(refNorm);
-        const tokens = extraerTokens(prod.nombre);
-        if (tokens.length === 0 && !tieneRefAlfanum) continue;
-
-        let mejorPag = null;
-        let mejorScore = 0;
-
-        for (const pag of paginasIndexadas) {
-          let score = 0;
-          let hits = 0;
-
-          // Coincidencia exacta por referencia de catálogo (ej: PMMB-01, FX-991ES)
-          if (tieneRefAlfanum && pag.textNorm.includes(refNorm)) {
-            score += 100;
-            hits += 3;
-          }
-
-          // Coincidencia por palabras clave del nombre
-          for (const tk of tokens) {
-            const raiz = tk.length > 5 ? tk.slice(0, tk.length - 1) : tk;
-            if (pag.textNorm.includes(tk) || (raiz.length >= 4 && pag.textNorm.includes(raiz))) {
-              score += 12;
-              hits += 1;
+      cont.innerHTML = lista.slice(0, 80).map(p => {
+        const esActivo = p.id === productoActivoId;
+        return `
+          <button
+            onclick="seleccionarActivo(${p.id})"
+            class="text-left bg-white p-2.5 rounded-xl border ${esActivo ? 'border-emerald-500 ring-2 ring-emerald-200 bg-emerald-50/30' : 'border-slate-200'} flex items-center gap-2.5 shadow-sm"
+          >
+            ${p.imagen_url
+              ? `<img src="${p.imagen_url}" class="w-11 h-11 object-contain rounded-lg bg-slate-50 border shrink-0" />`
+              : `<div class="w-11 h-11 rounded-lg bg-slate-100 flex items-center justify-center text-base shrink-0">📷</div>`
             }
-          }
-
-          // Bonus si coincide el nombre del catálogo (Penmax vs La Mayoría)
-          const catNorm = normalizar(prod.catalogo || '');
-          if (catNorm.includes('penmax') && pag.safeName.includes('penmax')) score += 4;
-          if (catNorm.includes('cacharreria') && pag.safeName.includes('cacharreria')) score += 4;
-
-          const minHits = tokens.length <= 2 ? 1 : 2;
-          if (hits >= minHits && score > mejorScore) {
-            mejorScore = score;
-            mejorPag = pag;
-          }
-        }
-
-        if (mejorPag) {
-          const key = `${mejorPag.fileIdx}_${mejorPag.pageNum}`;
-          if (!matchesByPage[key]) {
-            matchesByPage[key] = {
-              fileIdx: mejorPag.fileIdx,
-              fileName: mejorPag.fileName,
-              safeName: mejorPag.safeName,
-              pageNum: mejorPag.pageNum,
-              items: []
-            };
-          }
-          matchesByPage[key].items.push(prod);
-          totalMatched++;
-        }
-      }
-
-      setProgress('¡Análisis completado!', 100);
-      btn.disabled = false;
-      btn.textContent = '🔍 Leer PDFs y emparejar productos automáticamente';
-
-      const pagKeys = Object.keys(matchesByPage);
-      document.getElementById('matchSummary').textContent =
-        `Se emparejaron ${totalMatched} productos usando ${pagKeys.length} páginas de catálogo.`;
-
-      const listEl = document.getElementById('matchList');
-      if (pagKeys.length === 0) {
-        listEl.innerHTML = '<p class="text-sm text-amber-600 font-semibold">No se encontraron nuevas coincidencias (verifica si los productos ya tienen foto o activa "Reemplazar fotos").</p>';
-        document.getElementById('btnSubirTodo').classList.add('hidden');
-      } else {
-        document.getElementById('btnSubirTodo').classList.remove('hidden');
-        listEl.innerHTML = pagKeys.map(k => {
-          const g = matchesByPage[k];
-          return `
-            <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
-              <p class="text-xs font-extrabold text-indigo-700">📄 ${g.fileName} — Página ${g.pageNum} (${g.items.length} productos)</p>
-              <p class="text-[11px] text-slate-600 mt-1">${g.items.map(i => i.nombre).join(' · ')}</p>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold text-slate-800 truncate">${p.nombre}</p>
+              <p class="text-[10px] text-slate-400">${p.referencia ? 'Ref: ' + p.referencia + ' · ' : ''}${p.categoria}</p>
             </div>
-          `;
-        }).join('');
-      }
-
-      document.getElementById('resultSection').classList.remove('hidden');
+          </button>
+        `;
+      }).join('');
     }
 
-    async function subirYAsignarTodas() {
-      const keys = Object.keys(matchesByPage);
-      if (keys.length === 0) return;
+    function seleccionarActivo(id) {
+      productoActivoId = id;
+      renderListaPegar();
+    }
 
-      const btn = document.getElementById('btnSubirTodo');
-      btn.disabled = true;
-      btn.textContent = 'Subiendo fotos...';
+    function actualizarCajaActivo() {
+      const p = productos.find(x => x.id === productoActivoId);
+      const img = document.getElementById('activoImg');
+      const ph = document.getElementById('activoPlaceholder');
 
-      const canvas = document.getElementById('renderCanvas');
-      const ctx = canvas.getContext('2d');
-      let totalActualizados = 0;
+      if (!p) {
+        document.getElementById('activoNombre').textContent = 'Sin producto seleccionado';
+        document.getElementById('activoRef').textContent = '';
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+        return;
+      }
 
-      for (let idx = 0; idx < keys.length; idx++) {
-        const g = matchesByPage[keys[idx]];
-        setProgress(`Subiendo imagen ${idx + 1} de ${keys.length} (Pág ${g.pageNum})...`, ((idx + 1) / keys.length) * 100);
+      document.getElementById('activoNombre').textContent = p.nombre;
+      document.getElementById('activoRef').textContent = (p.referencia ? 'Ref: ' + p.referencia + ' · ' : '') + p.categoria;
 
-        try {
-          const pdfObj = pdfDocs[g.fileIdx].pdf;
-          const page = await pdfObj.getPage(g.pageNum);
-          const viewport = page.getViewport({ scale: 1.35 });
+      if (p.imagen_url) {
+        img.src = p.imagen_url;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+      } else {
+        img.classList.add('hidden');
+        ph.classList.remove('hidden');
+      }
+    }
 
-          canvas.width = viewport.width;
-          canvas.height = viewport.height;
-          await page.render({ canvasContext: ctx, viewport }).promise;
+    // Escuchar Ctrl + V en cualquier parte de la página
+    window.addEventListener('paste', async (e) => {
+      if (document.getElementById('modo-pegar').classList.contains('hidden')) return;
+      if (!productoActivoId) return showToast('Selecciona un producto primero');
 
-          const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.80));
-          const fileName = `auto_${g.safeName}_p${g.pageNum}.jpg`;
-
-          const { error: upErr } = await db.storage
-            .from('feria-imagenes')
-            .upload(fileName, blob, { contentType: 'image/jpeg', upsert: true });
-
-          if (upErr) {
-            console.error('Error subiendo', fileName, upErr);
-            continue;
-          }
-
-          const { data: pub } = db.storage.from('feria-imagenes').getPublicUrl(fileName);
-          const ids = g.items.map(i => i.id);
-
-          const { error: updErr } = await db
-            .from('feria_productos')
-            .update({ imagen_url: pub.publicUrl })
-            .in('id', ids);
-
-          if (!updErr) totalActualizados += ids.length;
-        } catch (e) {
-          console.error('Error procesando página', g.pageNum, e);
+      const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+      let imgFile = null;
+      for (const item of items) {
+        if (item.type.indexOf('image') !== -1) {
+          imgFile = item.getAsFile();
+          break;
         }
       }
+      if (!imgFile) return;
 
-      btn.disabled = false;
-      btn.textContent = '🚀 Subir fotos y asignar automáticamente';
-      document.getElementById('doneTitle').textContent = `¡Listo! ${totalActualizados} productos actualizados con foto`;
-      document.getElementById('doneSub').textContent = 'Ya puedes abrir la landing page y verás las imágenes listas con zoom al tocarlas.';
-      document.getElementById('doneSection').classList.remove('hidden');
-      await cargarProductosDB();
-    }
+      const estado = document.getElementById('activoEstado');
+      estado.textContent = 'Subiendo...';
 
-    cargarProductosDB();
+      const fileName = `paste_${productoActivoId}_${Date.now()}.png`;
+      const { error: upErr } = await db.storage
+        .from('feria-imagenes')
+        .upload(fileName, imgFile, { contentType: 'image/png', upsert: true });
+
+      if (upErr) {
+        estado.textContent = 'Error';
+        return showToast('Error subiendo recorte');
+      }
+
+      const { data: pub } = db.storage.from('feria-imagenes').getPublicUrl(fileName);
+      await db.from('feria_productos').update({ imagen_url: pub.publicUrl }).eq('id', productoActivoId);
+
+      // Actualizar en memoria y saltar automáticamente al siguiente
+      const prod = productos.find(x => x.id === productoActivoId);
+      if (prod) prod.imagen_url = pub.publicUrl;
+
+      estado.textContent = '✅ Listo';
+      showToast('✅ Recorte guardado. Pasando al siguiente...');
+      renderListaPegar();
+    });
+
+    cargarProductos();
   </script>
 </body>
 </html>
