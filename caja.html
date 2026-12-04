@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Caja Feria | Control de Ventas y Stock</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 pb-28">
+
+  <!-- Barra Superior -->
+  <header class="bg-slate-900 text-white sticky top-0 z-30 shadow">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="font-extrabold text-base">💵 Caja Feria Emprendedores</h1>
+        <p class="text-[11px] text-slate-300">Stock, ventas y ganancias en tiempo real</p>
+      </div>
+      <div class="text-right">
+        <p class="text-[10px] text-slate-400 uppercase">Vendido hoy</p>
+        <p id="headerTotalHoy" class="text-sm font-extrabold text-emerald-400">$ 0</p>
+      </div>
+    </div>
+
+    <!-- Navegación por botones -->
+    <div class="bg-slate-800 border-t border-slate-700">
+      <div class="max-w-4xl mx-auto grid grid-cols-3 text-xs font-bold">
+        <button id="tabBtn-vender" onclick="cambiarTab('vender')" class="py-3 border-b-2 border-emerald-400 text-emerald-400">🛒 Vender</button>
+        <button id="tabBtn-stock" onclick="cambiarTab('stock')" class="py-3 border-b-2 border-transparent text-slate-300">📦 Stock y %</button>
+        <button id="tabBtn-caja" onclick="cambiarTab('caja')" class="py-3 border-b-2 border-transparent text-slate-300">📊 Caja y Cierre</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-3 py-3">
+
+    <!-- ==================== TAB 1: VENDER ==================== -->
+    <section id="tab-vender" class="space-y-3">
+      <!-- Buscador rápido -->
+      <div class="bg-white p-3 rounded-2xl shadow-sm space-y-2.5">
+        <div class="relative">
+          <input
+            id="posSearch"
+            type="text"
+            placeholder="🔍 Buscar producto, papas o referencia..."
+            class="w-full bg-slate-100 rounded-xl px-4 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            oninput="renderPOS()"
+          />
+          <button id="posClear" onclick="document.getElementById('posSearch').value=''; renderPOS();" class="hidden absolute right-3 top-2.5 text-slate-400 font-bold">✕</button>
+        </div>
+
+        <!-- Filtros rápidos -->
+        <div class="flex gap-2 overflow-x-auto no-scrollbar">
+          <button onclick="setFiltroPOS('feria')" id="f-feria" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white whitespace-nowrap">⭐ En Feria</button>
+          <button onclick="setFiltroPOS('papas')" id="f-papas" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">🍟 Papas / Snacks</button>
+          <button onclick="setFiltroPOS('papeleria')" id="f-papeleria" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">✏️ Papelería</button>
+          <button onclick="setFiltroPOS('todos')" id="f-todos" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap">📚 Todo</button>
+        </div>
+      </div>
+
+      <!-- Lista de productos para cobrar -->
+      <div id="posGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+    </section>
+
+    <!-- ==================== TAB 2: STOCK Y RENTABILIDAD ==================== -->
+    <section id="tab-stock" class="hidden space-y-3">
+      <div class="bg-white p-3 rounded-2xl shadow-sm flex flex-wrap items-center justify-between gap-2">
+        <input
+          id="stockSearch"
+          type="text"
+          placeholder="🔍 Filtrar inventario..."
+          class="flex-1 min-w-[180px] bg-slate-100 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          oninput="renderStock()"
+        />
+        <button onclick="abrirModalProducto()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow">
+          + Nuevo Producto
+        </button>
+      </div>
+
+      <div id="stockList" class="space-y-2"></div>
+    </section>
+
+    <!-- ==================== TAB 3: CAJA Y CIERRE ==================== -->
+    <section id="tab-caja" class="hidden space-y-3">
+      <!-- KPIs -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="bg-white p-3.5 rounded-2xl shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">Total Vendido</p>
+          <p id="kpiVenta" class="text-lg font-extrabold text-slate-900 mt-0.5">$ 0</p>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl shadow-sm">
+          <p class="text-[11px] text-slate-500 font-semibold">Costo Invertido</p>
+          <p id="kpiCosto" class="text-lg font-extrabold text-slate-600 mt-0.5">$ 0</p>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-200 p-3.5 rounded-2xl shadow-sm">
+          <p class="text-[11px] text-emerald-700 font-semibold">Ganancia Neta</p>
+          <p id="kpiGanancia" class="text-lg font-extrabold text-emerald-700 mt-0.5">$ 0</p>
+        </div>
+        <div class="bg-indigo-50 border border-indigo-200 p-3.5 rounded-2xl shadow-sm">
+          <p class="text-[11px] text-indigo-700 font-semibold">% Ganancia</p>
+          <p id="kpiPorcentaje" class="text-lg font-extrabold text-indigo-700 mt-0.5">0%</p>
+        </div>
+      </div>
+
+      <!-- Por medio de pago -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="font-bold text-sm text-slate-800">💳 Ingresos por Medio de Pago</h3>
+          <button onclick="exportarCSV()" class="bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+            ⬇️ Exportar Excel (CSV)
+          </button>
+        </div>
+        <div id="pagosResumen" class="grid grid-cols-3 gap-2 text-center"></div>
+      </div>
+
+      <!-- Historial de ventas -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm">
+        <h3 class="font-bold text-sm text-slate-800 mb-3">🧾 Ventas Registradas (<span id="countVentas">0</span>)</h3>
+        <div id="ventasLista" class="space-y-2"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Barra de cobro flotante (solo en Tab Vender) -->
+  <div id="cobroBar" class="hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-2xl z-30 p-3">
+    <div class="max-w-4xl mx-auto flex items-center justify-between gap-3">
+      <div>
+        <p class="text-xs text-slate-500"><span id="cobroItems">0</span> und · Ganancia: <span id="cobroGanancia" class="font-bold text-emerald-600">$ 0</span></p>
+        <p id="cobroTotal" class="text-xl font-extrabold text-slate-900">$ 0</p>
+      </div>
+      <button onclick="abrirModalCobro()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-6 py-3 rounded-xl text-sm shadow-md">
+        Cobrar →
+      </button>
+    </div>
+  </div>
+
+  <!-- Modal Confirmar Cobro -->
+  <div id="cobroModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl p-4 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h2 class="font-extrabold text-lg">💵 Confirmar Venta</h2>
+        <button onclick="cerrarModalCobro()" class="text-slate-400 font-bold text-xl px-2">✕</button>
+      </div>
+
+      <div id="cobroDetalle" class="space-y-1.5 text-sm"></div>
+
+      <div>
+        <p class="text-xs font-bold text-slate-500 mb-2">Método de pago:</p>
+        <div class="grid grid-cols-3 gap-2">
+          <button onclick="setMetodo('Efectivo')" id="m-Efectivo" class="py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white">💵 Efectivo</button>
+          <button onclick="setMetodo('Nequi')" id="m-Nequi" class="py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">💜 Nequi</button>
+          <button onclick="setMetodo('Daviplata')" id="m-Daviplata" class="py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">❤️ Daviplata</button>
+        </div>
+      </div>
+
+      <input id="ventaNota" type="text" placeholder="Nota opcional (ej. cliente, kit, cambio...)" class="w-full border rounded-xl px-3 py-2 text-sm" />
+
+      <div class="bg-slate-50 p-3 rounded-xl flex justify-between items-center">
+        <div>
+          <p class="text-xs text-slate-500">Total a cobrar</p>
+          <p id="modalCobroGanancia" class="text-xs font-bold text-emerald-600"></p>
+        </div>
+        <p id="modalCobroTotal" class="text-2xl font-extrabold text-slate-900">$ 0</p>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="limpiarCarritoPOS()" class="px-4 py-3 rounded-xl border text-slate-600 font-bold text-sm">Vaciar</button>
+        <button id="btnConfirmarVenta" onclick="registrarVenta()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-xl text-sm shadow">
+          ✅ Registrar Venta
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Crear / Editar Producto -->
+  <div id="prodModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
+    <div class="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl p-4 space-y-3 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h2 id="prodModalTitle" class="font-extrabold text-base">Nuevo Producto</h2>
+        <button onclick="cerrarModalProducto()" class="text-slate-400 font-bold text-xl px-2">✕</button>
+      </div>
+
+      <input type="hidden" id="pId" />
+      <div class="space-y-2.5 text-sm">
+        <div>
+          <label class="text-xs font-bold text-slate-500">Nombre del producto *</label>
+          <input id="pNombre" type="text" class="w-full border rounded-xl px-3 py-2 mt-0.5" placeholder="Ej. Papas Margarita Pollo / Colores Norma x12" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-bold text-slate-500">Referencia</label>
+            <input id="pRef" type="text" class="w-full border rounded-xl px-3 py-2 mt-0.5" placeholder="Ej. PMMB-01" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-500">Categoría</label>
+            <input id="pCat" type="text" class="w-full border rounded-xl px-3 py-2 mt-0.5" placeholder="Ej. Papas y Snacks" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-xs font-bold text-slate-500">Costo Compra ($)</label>
+            <input id="pCosto" type="number" oninput="previewMargen()" class="w-full border rounded-xl px-3 py-2 mt-0.5" value="0" />
+          </div>
+          <div>
+            <label class="text-xs font-bold text-slate-500">Precio Venta ($)</label>
+            <input id="pVenta" type="number" oninput="previewMargen()" class="w-full border rounded-xl px-3 py-2 mt-0.5" value="0" />
+          </div>
+        </div>
+
+        <!-- Preview automático de ganancia -->
+        <div id="margenPreview" class="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-xs text-emerald-800 font-semibold">
+          Utilidad: $ 0 · Ganancia: 0%
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 items-center">
+          <div>
+            <label class="text-xs font-bold text-slate-500">Stock Actual (und)</label>
+            <input id="pStock" type="number" class="w-full border rounded-xl px-3 py-2 mt-0.5" value="0" />
+          </div>
+          <label class="flex items-center gap-2 mt-4 cursor-pointer">
+            <input id="pEnFeria" type="checkbox" class="w-5 h-5 accent-emerald-600" checked />
+            <span class="text-xs font-bold text-slate-700">Disponible en Feria</span>
+          </label>
+        </div>
+      </div>
+
+      <button onclick="guardarProducto()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold py-3 rounded-xl text-sm shadow">
+        💾 Guardar Producto
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-xl z-50"></div>
+
+  <script>
+    const SUPABASE_URL = 'https://oirxthfhdmgtgcpbjenx.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_MBFYZrFRGAaIL6F7pBBFFA_NTQ9_3tp';
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let productos = [];
+    let ventas = [];
+    let carritoPOS = {}; // { id: qty }
+    let filtroPOS = 'feria';
+    let metodoPago = 'Efectivo';
+
+    const formatCOP = (n) => '$ ' + Math.round(Number(n || 0)).toLocaleString('es-CO');
+
+    function calcGanancia(costo, venta) {
+      const c = Number(costo || 0);
+      const v = Number(venta || 0);
+      const diff = v - c;
+      const pctSobreCosto = c > 0 ? (diff / c) * 100 : (v > 0 ? 100 : 0);
+      return { diff, pct: Math.round(pctSobreCosto * 10) / 10 };
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2500);
+    }
+
+    function cambiarTab(tab) {
+      ['vender', 'stock', 'caja'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        btn.className = t === tab
+          ? 'py-3 border-b-2 border-emerald-400 text-emerald-400'
+          : 'py-3 border-b-2 border-transparent text-slate-300';
+      });
+      actualizarBarraCobro(tab === 'vender');
+      if (tab === 'caja') cargarVentas();
+    }
+
+    async function cargarTodo() {
+      await Promise.all([cargarProductos(), cargarVentas()]);
+    }
+
+    async function cargarProductos() {
+      const { data, error } = await db
+        .from('feria_productos')
+        .select('*')
+        .eq('activo', true)
+        .order('en_feria', { ascending: false })
+        .order('nombre', { ascending: true });
+
+      if (error) return showToast('Error cargando productos');
+      productos = data || [];
+      renderPOS();
+      renderStock();
+    }
+
+    function setFiltroPOS(f) {
+      filtroPOS = f;
+      ['feria', 'papas', 'papeleria', 'todos'].forEach(k => {
+        const el = document.getElementById(`f-${k}`);
+        el.className = k === f
+          ? 'px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white whitespace-nowrap'
+          : 'px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700 whitespace-nowrap';
+      });
+      renderPOS();
+    }
+
+    function renderPOS() {
+      const q = document.getElementById('posSearch').value.trim().toLowerCase();
+      document.getElementById('posClear').classList.toggle('hidden', !q);
+
+      let lista = productos.filter(p => {
+        const cat = (p.categoria || '').toLowerCase();
+        if (filtroPOS === 'feria' && !p.en_feria) return false;
+        if (filtroPOS === 'papas' && !cat.includes('papa') && !cat.includes('snack')) return false;
+        if (filtroPOS === 'papeleria' && (cat.includes('papa') || cat.includes('snack'))) return false;
+        if (!q) return true;
+        return (
+          (p.nombre || '').toLowerCase().includes(q) ||
+          (p.referencia || '').toLowerCase().includes(q) ||
+          cat.includes(q)
+        );
+      });
+
+      const grid = document.getElementById('posGrid');
+      if (lista.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl p-6 text-center text-slate-400 text-sm">
+            No hay productos en esta vista. Usa "Todo" o agrega uno en la pestaña Stock.
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = lista.slice(0, 60).map(p => {
+        const qty = carritoPOS[p.id] || 0;
+        const stock = Number(p.stock_actual || 0);
+        const stockBadge = stock <= 0
+          ? `<span class="text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-md">Sin stock</span>`
+          : stock <= 5
+            ? `<span class="text-[10px] font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-md">Quedan ${stock}</span>`
+            : `<span class="text-[10px] font-bold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md">Stock: ${stock}</span>`;
+
+        const { diff, pct } = calcGanancia(p.costo_compra, p.precio_venta);
+
+        return `
+          <div class="bg-white rounded-2xl p-3 border ${qty > 0 ? 'border-emerald-500 ring-1 ring-emerald-200' : 'border-slate-200'} shadow-sm flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 mb-0.5">
+                ${stockBadge}
+                ${p.referencia ? `<span class="text-[10px] font-mono text-slate-400">${p.referencia}</span>` : ''}
+              </div>
+              <p class="font-bold text-sm text-slate-800 leading-tight truncate">${p.nombre}</p>
+              <p class="text-xs mt-1">
+                <span class="font-extrabold text-slate-900">${formatCOP(p.precio_venta)}</span>
+                <span class="text-[11px] text-emerald-600 font-semibold ml-1">(+${formatCOP(diff)} · ${pct}%)</span>
+              </p>
+            </div>
+
+            <div class="shrink-0">
+              ${qty === 0 ? `
+                <button onclick="modPOS(${p.id}, 1)" class="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold px-4 py-2.5 rounded-xl text-xs shadow">
+                  +1
+                </button>
+              ` : `
+                <div class="flex items-center gap-1.5 bg-emerald-50 p-1 rounded-xl">
+                  <button onclick="modPOS(${p.id}, -1)" class="w-8 h-8 rounded-lg bg-white text-emerald-700 font-extrabold shadow-sm">−</button>
+                  <span class="w-6 text-center font-extrabold text-sm text-emerald-800">${qty}</span>
+                  <button onclick="modPOS(${p.id}, 1)" class="w-8 h-8 rounded-lg bg-emerald-600 text-white font-extrabold shadow-sm">+</button>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function modPOS(id, delta) {
+      const n = (carritoPOS[id] || 0) + delta;
+      if (n <= 0) delete carritoPOS[id];
+      else carritoPOS[id] = n;
+      renderPOS();
+      actualizarBarraCobro(true);
+    }
+
+    function totalesCarritoPOS() {
+      let items = 0, venta = 0, costo = 0;
+      Object.entries(carritoPOS).forEach(([id, qty]) => {
+        const p = productos.find(x => x.id === Number(id));
+        if (!p) return;
+        items += qty;
+        venta += Number(p.precio_venta || 0) * qty;
+        costo += Number(p.costo_compra || 0) * qty;
+      });
+      return { items, venta, costo, ganancia: venta - costo };
+    }
+
+    function actualizarBarraCobro(esTabVender) {
+      const { items, venta, ganancia } = totalesCarritoPOS();
+      document.getElementById('cobroItems').textContent = items;
+      document.getElementById('cobroTotal').textContent = formatCOP(venta);
+      document.getElementById('cobroGanancia').textContent = formatCOP(ganancia);
+      document.getElementById('cobroBar').classList.toggle('hidden', !esTabVender || items === 0);
+    }
+
+    function abrirModalCobro() {
+      const { venta, ganancia } = totalesCarritoPOS();
+      const det = document.getElementById('cobroDetalle');
+      det.innerHTML = Object.entries(carritoPOS).map(([id, qty]) => {
+        const p = productos.find(x => x.id === Number(id));
+        if (!p) return '';
+        return `
+          <div class="flex justify-between bg-slate-50 px-3 py-2 rounded-xl">
+            <span class="font-medium truncate pr-2">${qty}x ${p.nombre}</span>
+            <span class="font-bold shrink-0">${formatCOP(p.precio_venta * qty)}</span>
+          </div>`;
+      }).join('');
+      document.getElementById('modalCobroTotal').textContent = formatCOP(venta);
+      document.getElementById('modalCobroGanancia').textContent = `Ganancia: ${formatCOP(ganancia)}`;
+      document.getElementById('cobroModal').classList.remove('hidden');
+    }
+
+    function cerrarModalCobro() {
+      document.getElementById('cobroModal').classList.add('hidden');
+    }
+
+    function setMetodo(m) {
+      metodoPago = m;
+      ['Efectivo', 'Nequi', 'Daviplata'].forEach(k => {
+        document.getElementById(`m-${k}`).className = k === m
+          ? 'py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white'
+          : 'py-2.5 rounded-xl text-xs font-bold bg-slate-100 text-slate-700';
+      });
+    }
+
+    function limpiarCarritoPOS() {
+      carritoPOS = {};
+      renderPOS();
+      actualizarBarraCobro(true);
+      cerrarModalCobro();
+    }
+
+    async function registrarVenta() {
+      const entries = Object.entries(carritoPOS);
+      if (entries.length === 0) return;
+
+      const btn = document.getElementById('btnConfirmarVenta');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+
+      const { venta, costo, ganancia } = totalesCarritoPOS();
+      const nota = document.getElementById('ventaNota').value.trim();
+
+      const { data: ventaRow, error: errV } = await db
+        .from('feria_ventas')
+        .insert({
+          total_venta: venta,
+          total_costo: costo,
+          ganancia: ganancia,
+          metodo_pago: metodoPago,
+          nota: nota
+        })
+        .select()
+        .single();
+
+      if (errV) {
+        btn.disabled = false;
+        btn.textContent = '✅ Registrar Venta';
+        return showToast('Error guardando venta: ' + errV.message);
+      }
+
+      const itemsPayload = [];
+      for (const [id, qty] of entries) {
+        const p = productos.find(x => x.id === Number(id));
+        if (!p) continue;
+        const cU = Number(p.costo_compra || 0);
+        const vU = Number(p.precio_venta || 0);
+        itemsPayload.push({
+          venta_id: ventaRow.id,
+          producto_id: p.id,
+          nombre_producto: p.nombre,
+          cantidad: qty,
+          costo_unitario: cU,
+          precio_unitario: vU,
+          subtotal: vU * qty,
+          ganancia_item: (vU - cU) * qty
+        });
+        await db.rpc('descontar_stock_feria', { p_id: p.id, p_cantidad: qty });
+      }
+
+      await db.from('feria_venta_items').insert(itemsPayload);
+
+      btn.disabled = false;
+      btn.textContent = '✅ Registrar Venta';
+      document.getElementById('ventaNota').value = '';
+      limpiarCarritoPOS();
+      showToast('✅ Venta registrada y stock actualizado');
+      await cargarTodo();
+    }
+
+    // ==================== STOCK Y MARGENES ====================
+    function renderStock() {
+      const q = document.getElementById('stockSearch').value.trim().toLowerCase();
+      const lista = productos.filter(p =>
+        !q ||
+        (p.nombre || '').toLowerCase().includes(q) ||
+        (p.referencia || '').toLowerCase().includes(q) ||
+        (p.categoria || '').toLowerCase().includes(q)
+      );
+
+      const cont = document.getElementById('stockList');
+      cont.innerHTML = lista.slice(0, 80).map(p => {
+        const { diff, pct } = calcGanancia(p.costo_compra, p.precio_venta);
+        return `
+          <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">${p.categoria || 'General'}</span>
+                ${p.en_feria ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">En Feria</span>' : ''}
+                ${p.referencia ? `<span class="text-[10px] font-mono text-slate-400">Ref: ${p.referencia}</span>` : ''}
+              </div>
+              <p class="font-bold text-sm text-slate-800 mt-0.5">${p.nombre}</p>
+              <div class="flex flex-wrap gap-x-3 gap-y-0.5 text-xs mt-1">
+                <span class="text-slate-500">Costo: <b>${formatCOP(p.costo_compra)}</b></span>
+                <span class="text-slate-800">Venta: <b>${formatCOP(p.precio_venta)}</b></span>
+                <span class="text-emerald-700 font-bold">Gana: ${formatCOP(diff)} (${pct}%)</span>
+              </div>
+            </div>
+            <div class="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-0 border-slate-100">
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg ${p.stock_actual <= 5 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}">
+                Stock: ${p.stock_actual}
+              </span>
+              <button onclick="abrirModalProducto(${p.id})" class="bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+                ✏️ Editar
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function abrirModalProducto(id = null) {
+      const p = id ? productos.find(x => x.id === id) : null;
+      document.getElementById('prodModalTitle').textContent = p ? 'Editar Producto' : 'Nuevo Producto';
+      document.getElementById('pId').value = p ? p.id : '';
+      document.getElementById('pNombre').value = p ? p.nombre : '';
+      document.getElementById('pRef').value = p ? (p.referencia || '') : '';
+      document.getElementById('pCat').value = p ? (p.categoria || '') : 'Papas y Snacks';
+      document.getElementById('pCosto').value = p ? p.costo_compra : 0;
+      document.getElementById('pVenta').value = p ? p.precio_venta : 0;
+      document.getElementById('pStock').value = p ? p.stock_actual : 0;
+      document.getElementById('pEnFeria').checked = p ? !!p.en_feria : true;
+      previewMargen();
+      document.getElementById('prodModal').classList.remove('hidden');
+    }
+
+    function cerrarModalProducto() {
+      document.getElementById('prodModal').classList.add('hidden');
+    }
+
+    function previewMargen() {
+      const { diff, pct } = calcGanancia(
+        document.getElementById('pCosto').value,
+        document.getElementById('pVenta').value
+      );
+      document.getElementById('margenPreview').textContent =
+        `Utilidad por unidad: ${formatCOP(diff)} · Porcentaje de ganancia: ${pct}%`;
+    }
+
+    async function guardarProducto() {
+      const id = document.getElementById('pId').value;
+      const payload = {
+        nombre: document.getElementById('pNombre').value.trim(),
+        referencia: document.getElementById('pRef').value.trim(),
+        categoria: document.getElementById('pCat').value.trim() || 'General',
+        costo_compra: Number(document.getElementById('pCosto').value || 0),
+        precio_venta: Number(document.getElementById('pVenta').value || 0),
+        stock_actual: Number(document.getElementById('pStock').value || 0),
+        en_feria: document.getElementById('pEnFeria').checked
+      };
+
+      if (!payload.nombre) return showToast('Escribe el nombre del producto');
+
+      let res;
+      if (id) {
+        res = await db.from('feria_productos').update(payload).eq('id', Number(id));
+      } else {
+        payload.stock_inicial = payload.stock_actual;
+        res = await db.from('feria_productos').insert(payload);
+      }
+
+      if (res.error) return showToast('Error: ' + res.error.message);
+      cerrarModalProducto();
+      showToast('💾 Producto guardado');
+      await cargarProductos();
+    }
+
+    // ==================== CAJA Y CIERRE ====================
+    async function cargarVentas() {
+      const { data, error } = await db
+        .from('feria_ventas')
+        .select('*, feria_venta_items(*)')
+        .order('created_at', { ascending: false });
+
+      if (error) return;
+      ventas = data || [];
+
+      let sumV = 0, sumC = 0, sumG = 0;
+      const porPago = { Efectivo: 0, Nequi: 0, Daviplata: 0 };
+
+      ventas.forEach(v => {
+        sumV += Number(v.total_venta || 0);
+        sumC += Number(v.total_costo || 0);
+        sumG += Number(v.ganancia || 0);
+        porPago[v.metodo_pago] = (porPago[v.metodo_pago] || 0) + Number(v.total_venta || 0);
+      });
+
+      const pctTotal = sumC > 0 ? Math.round((sumG / sumC) * 1000) / 10 : 0;
+
+      document.getElementById('headerTotalHoy').textContent = formatCOP(sumV);
+      document.getElementById('kpiVenta').textContent = formatCOP(sumV);
+      document.getElementById('kpiCosto').textContent = formatCOP(sumC);
+      document.getElementById('kpiGanancia').textContent = formatCOP(sumG);
+      document.getElementById('kpiPorcentaje').textContent = pctTotal + '%';
+      document.getElementById('countVentas').textContent = ventas.length;
+
+      document.getElementById('pagosResumen').innerHTML = Object.entries(porPago).map(([m, val]) => `
+        <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+          <p class="text-[11px] text-slate-500 font-bold">${m}</p>
+          <p class="text-sm font-extrabold text-slate-900 mt-0.5">${formatCOP(val)}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('ventasLista').innerHTML = ventas.length === 0
+        ? '<p class="text-xs text-slate-400 text-center py-4">Aún no hay ventas registradas.</p>'
+        : ventas.map(v => {
+            const hora = new Date(v.created_at).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+            const detalle = (v.feria_venta_items || []).map(i => `${i.cantidad}x ${i.nombre_producto}`).join(', ');
+            return `
+              <div class="border border-slate-200 rounded-xl p-3 flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="text-xs font-bold text-slate-800">${hora} · <span class="text-indigo-600">${v.metodo_pago}</span></p>
+                  <p class="text-xs text-slate-600 mt-0.5">${detalle || 'Venta'}</p>
+                  ${v.nota ? `<p class="text-[11px] text-slate-400 italic mt-0.5">"${v.nota}"</p>` : ''}
+                </div>
+                <div class="text-right shrink-0">
+                  <p class="text-sm font-extrabold text-slate-900">${formatCOP(v.total_venta)}</p>
+                  <p class="text-[11px] font-bold text-emerald-600">+${formatCOP(v.ganancia)}</p>
+                  <button onclick="eliminarVenta(${v.id})" class="text-[10px] text-rose-500 underline mt-1">Anular</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+    }
+
+    async function eliminarVenta(id) {
+      if (!confirm('¿Seguro que quieres anular esta venta?')) return;
+      await db.from('feria_ventas').delete().eq('id', id);
+      showToast('🗑️ Venta anulada');
+      await cargarVentas();
+    }
+
+    function exportarCSV() {
+      let csv = 'Fecha,Hora,Metodo,Productos,Total Venta,Total Costo,Ganancia,Nota\n';
+      ventas.forEach(v => {
+        const d = new Date(v.created_at);
+        const prods = (v.feria_venta_items || []).map(i => `${i.cantidad}x ${i.nombre_producto}`).join(' | ').replace(/,/g, ' ');
+        csv += `${d.toLocaleDateString('es-CO')},${d.toLocaleTimeString('es-CO')},${v.metodo_pago},"${prods}",${v.total_venta},${v.total_costo},${v.ganancia},"${(v.nota || '').replace(/"/g, '')}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cierre_feria_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    cargarTodo();
+  </script>
+</body>
+</html>
