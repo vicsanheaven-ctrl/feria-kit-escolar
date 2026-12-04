@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tu Kit Escolar | Catálogo y Pedidos</title>
+  <title>Tu Kit Escolar | Catálogo y Cotizaciones</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
@@ -20,10 +20,10 @@
       <div class="flex items-center justify-between gap-3">
         <div>
           <h1 class="text-xl font-extrabold tracking-tight">🎒 Tu Kit Escolar</h1>
-          <p class="text-xs text-indigo-100">Selecciona tus útiles y arma tu pedido por WhatsApp</p>
+          <p class="text-xs text-indigo-100">Arma tu lista, genera tu # de cotización y recibe los valores por WhatsApp</p>
         </div>
-        <button onclick="abrirCarrito()" class="relative bg-white text-indigo-700 font-bold px-3 py-2 rounded-xl text-sm shadow flex items-center gap-1.5">
-          <span>🛒 Kit</span>
+        <button onclick="abrirCarrito()" class="relative bg-white text-indigo-700 font-bold px-3 py-2 rounded-xl text-sm shadow flex items-center gap-1.5 shrink-0">
+          <span>🛒 Lista</span>
           <span id="badgeCount" class="bg-indigo-600 text-white text-xs px-2 py-0.5 rounded-full">0</span>
         </button>
       </div>
@@ -53,7 +53,7 @@
       <p id="resultCount" class="text-xs text-slate-500 font-medium">Cargando catálogo...</p>
     </div>
 
-    <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+    <div id="productGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3"></div>
 
     <div id="loadMoreWrap" class="hidden text-center mt-6">
       <button onclick="mostrarMas()" class="bg-white border border-indigo-200 text-indigo-700 font-semibold px-6 py-2.5 rounded-xl shadow-sm hover:bg-indigo-50 text-sm">
@@ -66,49 +66,71 @@
   <div id="floatingBar" class="hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-2xl z-30 p-3">
     <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
       <div>
-        <p class="text-xs text-slate-500"><span id="barItems">0</span> productos en tu kit</p>
-        <p id="barTotal" class="text-lg font-extrabold text-indigo-700">$ 0</p>
+        <p class="text-xs text-slate-500">Productos seleccionados</p>
+        <p class="text-lg font-extrabold text-indigo-700"><span id="barItems">0</span> artículos en tu kit</p>
       </div>
       <button onclick="abrirCarrito()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-3 rounded-xl text-sm shadow-md">
-        Ver kit y pedir →
+        Cotizar kit →
       </button>
     </div>
   </div>
 
-  <!-- Modal Carrito / Resumen de Kit -->
+  <!-- Modal Carrito / Generar Cotización -->
   <div id="cartModal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center">
     <div class="bg-white w-full sm:max-w-lg sm:rounded-2xl rounded-t-2xl max-h-[88vh] flex flex-col shadow-2xl">
       <div class="p-4 border-b border-slate-200 flex items-center justify-between">
-        <h2 class="font-extrabold text-lg text-slate-800">🎒 Tu Kit Seleccionado</h2>
+        <h2 class="font-extrabold text-lg text-slate-800">🎒 Tu Lista para Cotizar</h2>
         <button onclick="cerrarCarrito()" class="text-slate-400 hover:text-slate-700 text-xl font-bold px-2">✕</button>
       </div>
 
-      <div id="cartList" class="p-4 overflow-y-auto flex-1 space-y-2.5"></div>
+      <!-- Vista lista -->
+      <div id="cartStepList" class="flex flex-col flex-1 overflow-hidden">
+        <div id="cartList" class="p-4 overflow-y-auto flex-1 space-y-2.5"></div>
 
-      <div class="p-4 border-t border-slate-200 bg-slate-50 space-y-3 rounded-b-2xl">
-        <input
-          id="clienteNombre"
-          type="text"
-          placeholder="Tu nombre (opcional)"
-          class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
-        />
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-xs text-slate-500">Total estimado</p>
-            <p id="modalCotizarNote" class="hidden text-[11px] text-amber-600 font-medium">+ productos por cotizar</p>
+        <div class="p-4 border-t border-slate-200 bg-slate-50 space-y-3 rounded-b-2xl">
+          <input
+            id="clienteNombre"
+            type="text"
+            placeholder="Tu nombre (para identificar tu cotización)"
+            class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400"
+          />
+          <p class="text-[11px] text-slate-500 text-center">
+            Al confirmar, generaremos tu <b>número de cotización</b> y recibirás los valores por WhatsApp.
+          </p>
+          <div class="flex gap-2">
+            <button onclick="vaciarCarrito()" class="px-4 py-3 rounded-xl border border-slate-300 text-slate-600 text-sm font-semibold">
+              Vaciar
+            </button>
+            <button id="btnGenerarCot" onclick="generarCotizacion()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-sm shadow-md">
+              📲 Generar # de Cotización
+            </button>
           </div>
-          <p id="modalTotal" class="text-xl font-extrabold text-indigo-700">$ 0</p>
-        </div>
-        <div class="flex gap-2">
-          <button onclick="vaciarCarrito()" class="px-4 py-3 rounded-xl border border-slate-300 text-slate-600 text-sm font-semibold">
-            Vaciar
-          </button>
-          <button onclick="enviarWhatsApp()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-sm shadow-md">
-            📲 Enviar pedido por WhatsApp
-          </button>
         </div>
       </div>
+
+      <!-- Vista confirmación con # de cotización -->
+      <div id="cartStepSuccess" class="hidden p-6 text-center space-y-4">
+        <div class="w-14 h-14 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-3xl">✅</div>
+        <div>
+          <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Tu número de cotización es</p>
+          <p id="codigoGenerado" class="text-3xl font-black text-indigo-700 tracking-wider mt-1">COT-0001</p>
+        </div>
+        <p class="text-xs text-slate-600">
+          Toca el botón verde para avisarnos por WhatsApp solo con tu número y te enviaremos los valores de vuelta.
+        </p>
+        <a id="btnAbrirWA" href="#" target="_blank" class="block w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3.5 rounded-xl text-sm shadow-md">
+          📲 Enviar aviso por WhatsApp
+        </a>
+        <button onclick="finalizarYLimpiar()" class="text-xs text-slate-500 underline">
+          Hacer otra cotización
+        </button>
+      </div>
     </div>
+  </div>
+
+  <!-- Modal Zoom Foto -->
+  <div id="imgModal" onclick="this.classList.add('hidden')" class="hidden fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4">
+    <img id="imgModalSrc" src="" class="max-h-[85vh] max-w-full rounded-2xl shadow-2xl bg-white p-2" />
   </div>
 
   <script>
@@ -122,15 +144,31 @@
     let filtrados = [];
     let categoriaActiva = 'Todas';
     let limiteVisible = 40;
-    let carrito = {}; // { id: cantidad }
+    let carrito = {};
 
-    const formatCOP = (n) => '$ ' + Math.round(Number(n || 0)).toLocaleString('es-CO');
+    const iconosCategoria = {
+      'Cuadernos y Blocks': '📓',
+      'Escritura y Colores': '✏️',
+      'Marcadores y Resaltadores': '🖍️',
+      'Colores y Crayolas': '🎨',
+      'Bolígrafos y Micropuntas': '🖊️',
+      'Lápices y Portaminas': '✏️',
+      'Borradores y Tajalápiz': '🧼',
+      'Papeles y Cartulinas': '📄',
+      'Carpetas y Papelería': '📁',
+      'Pegantes y Cintas': '🩹',
+      'Manualidades y Arte': '🖌️',
+      'Oficina y Geometría': '📐',
+      'Didácticos y Varios': '🧩',
+      'Cacharrería y Tecnología': '🧮'
+    };
 
     async function cargarCatalogo() {
       const { data, error } = await db
         .from('feria_productos')
         .select('*')
         .eq('activo', true)
+        .order('imagen_url', { ascending: false })
         .order('en_feria', { ascending: false })
         .order('categoria', { ascending: true })
         .order('nombre', { ascending: true });
@@ -140,7 +178,6 @@
         return;
       }
 
-      // Excluimos papas/snacks de la landing escolar si se desea, o dejamos todo lo de papelería/cacharrería
       productos = (data || []).filter(p => (p.categoria || '').toLowerCase() !== 'papas y snacks');
       renderCategorias();
       filtrarProductos();
@@ -202,36 +239,45 @@
       filtrarProductos();
     }
 
+    function verImagen(url) {
+      document.getElementById('imgModalSrc').src = url;
+      document.getElementById('imgModal').classList.remove('hidden');
+    }
+
     function renderGrid() {
       const grid = document.getElementById('productGrid');
       const slice = filtrados.slice(0, limiteVisible);
 
       grid.innerHTML = slice.map(p => {
         const qty = carrito[p.id] || 0;
-        const precioTexto = Number(p.precio_venta) > 0
-          ? `<span class="text-base font-extrabold text-indigo-700">${formatCOP(p.precio_venta)}</span>`
-          : `<span class="text-xs font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md">A cotizar</span>`;
+        const icono = iconosCategoria[p.categoria] || '📦';
+        const imgHtml = p.imagen_url
+          ? `<img src="${p.imagen_url}" alt="${p.nombre}" onclick="verImagen('${p.imagen_url}')" loading="lazy" class="w-full h-32 object-contain bg-slate-50 rounded-xl p-1.5 cursor-pointer" />`
+          : `<div class="w-full h-32 bg-slate-100 rounded-xl flex flex-col items-center justify-center text-slate-400">
+               <span class="text-3xl">${icono}</span>
+               <span class="text-[10px] mt-1 font-medium">${p.categoria || 'Papelería'}</span>
+             </div>`;
 
         return `
-          <div class="bg-white rounded-2xl p-3.5 border ${qty > 0 ? 'border-indigo-400 ring-1 ring-indigo-200' : 'border-slate-200'} shadow-sm flex flex-col justify-between gap-3">
+          <div class="bg-white rounded-2xl p-2.5 border ${qty > 0 ? 'border-indigo-500 ring-1 ring-indigo-200' : 'border-slate-200'} shadow-sm flex flex-col justify-between gap-2">
             <div>
-              <div class="flex items-center justify-between gap-2 mb-1">
-                <span class="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${p.categoria || 'General'}</span>
-                ${p.referencia ? `<span class="text-[10px] font-mono text-slate-400">Ref: ${p.referencia}</span>` : ''}
+              ${imgHtml}
+              <div class="flex items-center justify-between gap-1 mt-2">
+                <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 truncate">${p.categoria || 'General'}</span>
+                ${p.referencia ? `<span class="text-[9px] font-mono text-slate-400 shrink-0">${p.referencia}</span>` : ''}
               </div>
-              <h3 class="font-bold text-sm text-slate-800 leading-snug">${p.nombre}</h3>
+              <h3 class="font-bold text-xs text-slate-800 leading-snug mt-1 line-clamp-2">${p.nombre}</h3>
             </div>
 
-            <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-              ${precioTexto}
+            <div class="pt-1.5 border-t border-slate-100">
               ${qty === 0 ? `
-                <button onclick="cambiarCantidad(${p.id}, 1)" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
+                <button onclick="cambiarCantidad(${p.id}, 1)" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold py-2 rounded-xl transition">
                   + Agregar
                 </button>
               ` : `
-                <div class="flex items-center gap-2 bg-indigo-50 rounded-xl p-1">
+                <div class="flex items-center justify-between bg-indigo-50 rounded-xl p-1">
                   <button onclick="cambiarCantidad(${p.id}, -1)" class="w-7 h-7 rounded-lg bg-white text-indigo-700 font-extrabold shadow-sm">−</button>
-                  <span class="w-6 text-center text-sm font-extrabold text-indigo-800">${qty}</span>
+                  <span class="text-xs font-extrabold text-indigo-800">${qty}</span>
                   <button onclick="cambiarCantidad(${p.id}, 1)" class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-extrabold shadow-sm">+</button>
                 </div>
               `}
@@ -244,8 +290,7 @@
     }
 
     function cambiarCantidad(id, delta) {
-      const actual = carrito[id] || 0;
-      const nuevo = actual + delta;
+      const nuevo = (carrito[id] || 0) + delta;
       if (nuevo <= 0) delete carrito[id];
       else carrito[id] = nuevo;
       actualizarResumen();
@@ -255,31 +300,16 @@
       }
     }
 
-    function calcularTotales() {
-      let totalItems = 0;
-      let totalPrecio = 0;
-      let hayPorCotizar = false;
-
-      Object.entries(carrito).forEach(([id, qty]) => {
-        const p = productos.find(x => x.id === Number(id));
-        if (!p) return;
-        totalItems += qty;
-        if (Number(p.precio_venta) > 0) totalPrecio += Number(p.precio_venta) * qty;
-        else hayPorCotizar = true;
-      });
-
-      return { totalItems, totalPrecio, hayPorCotizar };
-    }
-
     function actualizarResumen() {
-      const { totalItems, totalPrecio } = calcularTotales();
+      const totalItems = Object.values(carrito).reduce((a, b) => a + b, 0);
       document.getElementById('badgeCount').textContent = totalItems;
       document.getElementById('barItems').textContent = totalItems;
-      document.getElementById('barTotal').textContent = formatCOP(totalPrecio);
       document.getElementById('floatingBar').classList.toggle('hidden', totalItems === 0);
     }
 
     function abrirCarrito() {
+      document.getElementById('cartStepList').classList.remove('hidden');
+      document.getElementById('cartStepSuccess').classList.add('hidden');
       renderModalCarrito();
       document.getElementById('cartModal').classList.remove('hidden');
     }
@@ -295,62 +325,102 @@
       cerrarCarrito();
     }
 
+    function finalizarYLimpiar() {
+      carrito = {};
+      document.getElementById('clienteNombre').value = '';
+      actualizarResumen();
+      renderGrid();
+      cerrarCarrito();
+    }
+
     function renderModalCarrito() {
       const list = document.getElementById('cartList');
       const entries = Object.entries(carrito);
 
       if (entries.length === 0) {
-        list.innerHTML = '<p class="text-center text-slate-400 text-sm py-8">Aún no has agregado productos a tu kit.</p>';
-      } else {
-        list.innerHTML = entries.map(([id, qty]) => {
-          const p = productos.find(x => x.id === Number(id));
-          if (!p) return '';
-          const sub = Number(p.precio_venta) > 0 ? formatCOP(p.precio_venta * qty) : 'A cotizar';
-          return `
-            <div class="flex items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-              <div class="min-w-0">
-                <p class="text-xs font-bold text-slate-800 truncate">${p.nombre}</p>
-                <p class="text-[11px] text-slate-500">${p.referencia ? 'Ref: ' + p.referencia + ' · ' : ''}${sub}</p>
-              </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button onclick="cambiarCantidad(${p.id}, -1)" class="w-7 h-7 rounded-lg bg-white border text-slate-700 font-bold">−</button>
-                <span class="w-5 text-center text-xs font-bold">${qty}</span>
-                <button onclick="cambiarCantidad(${p.id}, 1)" class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold">+</button>
-              </div>
-            </div>
-          `;
-        }).join('');
+        list.innerHTML = '<p class="text-center text-slate-400 text-sm py-8">Aún no has agregado productos a tu lista.</p>';
+        return;
       }
 
-      const { totalPrecio, hayPorCotizar } = calcularTotales();
-      document.getElementById('modalTotal').textContent = formatCOP(totalPrecio);
-      document.getElementById('modalCotizarNote').classList.toggle('hidden', !hayPorCotizar);
+      list.innerHTML = entries.map(([id, qty]) => {
+        const p = productos.find(x => x.id === Number(id));
+        if (!p) return '';
+        return `
+          <div class="flex items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-800 truncate">${p.nombre}</p>
+              ${p.referencia ? `<p class="text-[10px] text-slate-400">Ref: ${p.referencia}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="cambiarCantidad(${p.id}, -1)" class="w-7 h-7 rounded-lg bg-white border text-slate-700 font-bold">−</button>
+              <span class="w-5 text-center text-xs font-bold">${qty}</span>
+              <button onclick="cambiarCantidad(${p.id}, 1)" class="w-7 h-7 rounded-lg bg-indigo-600 text-white font-bold">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
-    function enviarWhatsApp() {
+    async function generarCotizacion() {
       const entries = Object.entries(carrito);
       if (entries.length === 0) return;
 
-      const nombre = document.getElementById('clienteNombre').value.trim();
-      const { totalPrecio, hayPorCotizar } = calcularTotales();
+      const btn = document.getElementById('btnGenerarCot');
+      btn.disabled = true;
+      btn.textContent = 'Generando...';
 
-      let msg = `Hola! Quiero armar/pedir este *Kit Escolar*`;
-      if (nombre) msg += ` a nombre de *${nombre}*`;
-      msg += `:\n\n`;
+      const nombre = document.getElementById('clienteNombre').value.trim() || 'Cliente';
+      let totalEstimado = 0;
 
       entries.forEach(([id, qty]) => {
         const p = productos.find(x => x.id === Number(id));
-        if (!p) return;
-        const ref = p.referencia ? ` (Ref: ${p.referencia})` : '';
-        const val = Number(p.precio_venta) > 0 ? formatCOP(p.precio_venta * qty) : 'A cotizar';
-        msg += `• ${qty}x ${p.nombre}${ref} — ${val}\n`;
+        if (p && Number(p.precio_venta) > 0) totalEstimado += Number(p.precio_venta) * qty;
       });
 
-      msg += `\n*Total estimado:* ${formatCOP(totalPrecio)}`;
-      if (hayPorCotizar) msg += ` (+ productos por cotizar)`;
-      msg += `\n\n¿Me confirmas disponibilidad y precio final?`;
+      const { data: cot, error } = await db
+        .from('feria_cotizaciones')
+        .insert({ cliente_nombre: nombre, total_estimado: totalEstimado, estado: 'Pendiente' })
+        .select()
+        .single();
 
-      window.open(`https://wa.me/${WHATSAPP_NUM}?text=${encodeURIComponent(msg)}`, '_blank');
+      if (error) {
+        btn.disabled = false;
+        btn.textContent = '📲 Generar # de Cotización';
+        alert('Error guardando cotización: ' + error.message);
+        return;
+      }
+
+      const codigo = 'COT-' + String(cot.id).padStart(4, '0');
+      await db.from('feria_cotizaciones').update({ codigo }).eq('id', cot.id);
+
+      const items = entries.map(([id, qty]) => {
+        const p = productos.find(x => x.id === Number(id));
+        return {
+          cotizacion_id: cot.id,
+          producto_id: p ? p.id : null,
+          referencia: p ? (p.referencia || '') : '',
+          nombre_producto: p ? p.nombre : 'Producto',
+          cantidad: qty,
+          precio_unitario: p ? Number(p.precio_venta || 0) : 0
+        };
+      });
+
+      await db.from('feria_cotizacion_items').insert(items);
+
+      // Mensaje corto solo con el número de cotización
+      const msg = `Hola! Solicito los valores de mi cotización *${codigo}*` +
+        (nombre !== 'Cliente' ? ` a nombre de *${nombre}*` : '') + `.`;
+      const waUrl = `https://wa.me/${WHATSAPP_NUM}?text=${encodeURIComponent(msg)}`;
+
+      document.getElementById('codigoGenerado').textContent = codigo;
+      document.getElementById('btnAbrirWA').href = waUrl;
+      document.getElementById('cartStepList').classList.add('hidden');
+      document.getElementById('cartStepSuccess').classList.remove('hidden');
+
+      btn.disabled = false;
+      btn.textContent = '📲 Generar # de Cotización';
+
+      window.open(waUrl, '_blank');
     }
 
     cargarCatalogo();
